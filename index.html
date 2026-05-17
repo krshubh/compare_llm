@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compare LLM</title>
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=Fira+Code:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & VARS ──────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:         #08090d;
+  --panel:      #0e0f16;
+  --surface:    #13141e;
+  --surface2:   #191a28;
+  --border:     #1f2030;
+  --border2:    #2a2b40;
+  --text:       #dde0f0;
+  --dim:        #6b6e8a;
+  --muted:      #3a3c52;
+  --a-accent:   #00d4aa;   /* model A — teal */
+  --a-dim:      rgba(0,212,170,.12);
+  --a-glow:     rgba(0,212,170,.25);
+  --b-accent:   #f97316;   /* model B — amber */
+  --b-dim:      rgba(249,115,22,.12);
+  --b-glow:     rgba(249,115,22,.25);
+  --danger:     #ef4444;
+  --success:    #22c55e;
+  --radius:     12px;
+  --sidebar-w:  260px;
+}
+
+body{
+  font-family:'Cabinet Grotesk',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  height:100vh;
+  display:flex;
+  overflow:hidden;
+}
+
+/* scrollbar */
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── SIDEBAR ───────────────────────────────── */
+#sidebar{
+  width:var(--sidebar-w);
+  min-width:var(--sidebar-w);
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  z-index:10;
+}
+
+.sb-header{
+  padding:18px 16px 14px;
+  border-bottom:1px solid var(--border);
+}
+
+.app-title{
+  font-size:17px;
+  font-weight:800;
+  letter-spacing:-.02em;
+  line-height:1.1;
+}
+.app-title .line1{color:var(--a-accent)}
+.app-title .line2{color:var(--b-accent)}
+.app-title .line3{color:var(--dim);font-size:11px;font-weight:500;font-family:'Fira Code',monospace;letter-spacing:.06em;margin-top:4px}
+
+.new-btn{
+  margin-top:12px;
+  width:100%;
+  padding:8px 0;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  color:var(--text);
+  border-radius:8px;
+  font-family:'Cabinet Grotesk',sans-serif;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+  transition:.15s;
+  letter-spacing:.01em;
+}
+.new-btn:hover{background:var(--surface2);border-color:var(--a-accent);color:var(--a-accent)}
+
+.sb-section-label{
+  font-size:10px;
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--muted);
+  padding:12px 16px 6px;
+}
+
+.threads{flex:1;overflow-y:auto;padding:0 8px}
+
+.thread-item{
+  padding:9px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  margin-bottom:2px;
+  border:1px solid transparent;
+  position:relative;
+  transition:.13s;
+}
+.thread-item:hover{background:var(--surface);border-color:var(--border)}
+.thread-item.active{background:var(--surface2);border-color:var(--border2)}
+
+.thread-item.active::before{
+  content:'';
+  position:absolute;
+  left:0;top:20%;bottom:20%;
+  width:2px;
+  background:linear-gradient(to bottom,var(--a-accent),var(--b-accent));
+  border-radius:0 2px 2px 0;
+}
+
+.thread-title{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-models{font-size:10.5px;color:var(--dim);font-family:'Fira Code',monospace;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thread-time{font-size:10px;color:var(--muted);font-family:'Fira Code',monospace;margin-top:1px}
+
+.thread-del{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  display:none;
+  width:20px;height:20px;
+  background:transparent;
+  border:none;
+  color:var(--muted);
+  cursor:pointer;
+  font-size:12px;
+  border-radius:4px;
+  align-items:center;justify-content:center;
+  transition:.13s;
+}
+.thread-item:hover .thread-del{display:flex}
+.thread-del:hover{background:var(--danger);color:#fff}
+
+.empty-sb{
+  text-align:center;padding:28px 16px;
+  color:var(--muted);font-size:12px;line-height:1.7;
+}
+.empty-sb svg{opacity:.25;margin-bottom:10px}
+
+/* profile */
+.sb-profile{
+  border-top:1px solid var(--border);
+  padding:10px 8px;
+}
+.profile-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  border:1px solid transparent;
+  transition:.13s;
+  position:relative;
+}
+.profile-row:hover{background:var(--surface);border-color:var(--border)}
+
+.avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(135deg,var(--a-accent),var(--b-accent));
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;color:#000;
+  flex-shrink:0;
+}
+.profile-info{flex:1;overflow:hidden}
+.profile-name{font-size:13px;font-weight:600}
+.profile-sub{font-size:10.5px;color:var(--dim);font-family:'Fira Code',monospace}
+
+.profile-menu{
+  display:none;position:fixed;
+  bottom:72px;left:8px;
+  width:236px;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:4px;
+  z-index:100;
+  box-shadow:0 12px 32px rgba(0,0,0,.7);
+  animation:popIn .15s ease;
+}
+.profile-menu.open{display:block}
+@keyframes popIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.pm-head{padding:11px 13px;border-bottom:1px solid var(--border);margin-bottom:3px}
+.pm-name{font-size:13.5px;font-weight:700}
+.pm-email{font-size:11px;color:var(--dim);font-family:'Fira Code',monospace}
+.pm-item{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 13px;
+  border-radius:7px;
+  cursor:pointer;
+  font-size:13px;
+  color:var(--dim);
+  transition:.12s;
+}
+.pm-item:hover{background:var(--surface2);color:var(--text)}
+.pm-item.danger:hover{color:var(--danger)}
+
+/* ── MAIN ──────────────────────────────────── */
+#main{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  overflow:hidden;
+}
+
+/* ── TOP CONFIG BAR ────────────────────────── */
+#config-bar{
+  background:var(--panel);
+  border-bottom:1px solid var(--border);
+  padding:12px 20px;
+  display:flex;
+  align-items:flex-end;
+  gap:14px;
+  flex-wrap:wrap;
+}
+
+.config-group{display:flex;flex-direction:column;gap:5px}
+.config-label{
+  font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--dim);
+}
+
+.model-select{
+  padding:7px 30px 7px 11px;
+  border-radius:8px;
+  border:1px solid var(--border2);
+  background:var(--surface);
+  color:var(--text);
+  font-family:'Fira Code',monospace;
+  font-size:11.5px;
+  cursor:pointer;
+  appearance:none;
+  outline:none;
+  transition:.15s;
+  min-width:220px;
+}
+.model-select:focus{border-color:var(--a-accent);box-shadow:0 0 0 3px var(--a-dim)}
+.select-wrap{position:relative}
+.select-wrap.b .model-select:focus{border-color:var(--b-accent);box-shadow:0 0 0 3px var(--b-dim)}
+.select-arrow{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  color:var(--dim);font-size:9px;pointer-events:none;
+}
+
+.model-badge{
+  display:inline-flex;align-items:center;
+  padding:2px 8px;border-radius:5px;
+  font-size:10px;font-family:'Fira Code',monospace;
+  border:1px solid;margin-top:2px;
+}
+.badge-a{color:var(--a-accent);border-color:var(--a-glow);background:var(--a-dim)}
+.badge-b{color:var(--b-accent);border-color:var(--b-glow);background:var(--b-dim)}
+
+.toggle-compare-btn{
+  padding:7px 14px;
+  border-radius:8px;
+  border:1px dashed var(--border2);
+  background:transparent;
+  color:var(--dim);
+  font-family:'Cabinet Grotesk',sans-serif;
+  font-size:12px;font-weight:600;
+  cursor:pointer;
+  transition:.15s;
+  white-space:nowrap;
+  align-self:flex-end;
+}
+.toggle-compare-btn:hover{border-color:var(--b-accent);color:var(--b-accent)}
+.toggle-compare-btn.active{
+  border-color:var(--b-accent);
+  color:var(--b-accent);
+  background:var(--b-dim);
+}
+
+.params-row{
+  display:flex;align-items:flex-end;gap:10px;margin-left:auto;
+}
+.param-group{display:flex;flex-direction:column;gap:5px}
+.param-input{
+  width:80px;padding:7px 10px;
+  border-radius:8px;border:1px solid var(--border2);
+  background:var(--surface);color:var(--text);
+  font-family:'Fira Code',monospace;font-size:12px;
+  outline:none;transition:.15s;
+}
+.param-input:focus{border-color:var(--a-accent)}
+
+.key-btn{
+  padding:7px 12px;
+  border-radius:8px;border:1px solid var(--border2);
+  background:transparent;color:var(--dim);
+  font-family:'Cabinet Grotesk',sans-serif;font-size:12px;font-weight:600;
+  cursor:pointer;transition:.15s;white-space:nowrap;
+  align-self:flex-end;
+}
+.key-btn:hover{border-color:var(--a-accent);color:var(--a-accent)}
+.key-btn.set{border-color:var(--a-glow);color:var(--a-accent)}
+
+/* ── CHAT PANES ────────────────────────────── */
+#chat-area{
+  flex:1;display:flex;overflow:hidden;
+}
+
+.pane{
+  flex:1;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  position:relative;
+  transition:flex .3s ease;
+}
+.pane.hidden{flex:0;overflow:hidden;min-width:0}
+
+.pane-header{
+  padding:10px 20px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+  background:rgba(8,9,13,.7);
+  backdrop-filter:blur(8px);
+}
+.pane-label{
+  font-size:11px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.pane-a .pane-label{color:var(--a-accent)}
+.pane-b .pane-label{color:var(--b-accent)}
+.pane-model-name{
+  font-size:12px;color:var(--dim);
+  font-family:'Fira Code',monospace;
+}
+.pane-stats{
+  margin-left:auto;display:flex;gap:10px;
+  font-size:11px;font-family:'Fira Code',monospace;color:var(--muted);
+}
+.stat{display:flex;gap:4px;align-items:center}
+.stat-val{color:var(--dim)}
+
+.pane-divider{
+  width:1px;
+  background:var(--border);
+  position:relative;
+  flex-shrink:0;
+}
+.pane-divider::before{
+  content:'↔';
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  background:var(--surface);
+  color:var(--muted);
+  font-size:10px;
+  padding:4px 2px;
+  border:1px solid var(--border2);
+  border-radius:4px;
+  white-space:nowrap;
+}
+
+.messages{
+  flex:1;overflow-y:auto;
+  padding:20px;
+}
+
+/* ── MESSAGES ──────────────────────────────── */
+.msg{margin-bottom:24px;animation:fadeUp .25s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.msg-head{display:flex;align-items:center;gap:9px;margin-bottom:7px}
+.msg-av{
+  width:26px;height:26px;border-radius:7px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;flex-shrink:0;
+}
+.msg-av.user{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff}
+.msg-av.ai-a{background:var(--a-accent);color:#000}
+.msg-av.ai-b{background:var(--b-accent);color:#000}
+
+.msg-who{font-size:12.5px;font-weight:700;color:var(--dim)}
+.msg-ts{font-size:10px;color:var(--muted);font-family:'Fira Code',monospace}
+
+.msg-body{
+  margin-left:35px;
+  font-size:14px;line-height:1.75;color:var(--text);
+}
+.msg-body.user-bubble{
+  background:var(--surface2);
+  border:1px solid var(--border2);
+  border-radius:4px 12px 12px 12px;
+  padding:11px 15px;
+  display:inline-block;
+  max-width:90%;
+}
+.msg-body pre{
+  background:#080810;border:1px solid var(--border2);
+  border-radius:8px;padding:14px;margin:10px 0;
+  overflow-x:auto;font-family:'Fira Code',monospace;font-size:12.5px;line-height:1.6;
+}
+.msg-body code{
+  font-family:'Fira Code',monospace;font-size:12.5px;
+  background:rgba(99,102,241,.12);
+  border:1px solid rgba(99,102,241,.2);
+  padding:1px 5px;border-radius:4px;color:#a5b4fc;
+}
+.msg-body pre code{background:none;border:none;padding:0;color:#b8ccb0}
+
+.msg-actions{
+  display:flex;gap:6px;margin-left:35px;margin-top:5px;
+}
+.msg-act{
+  padding:3px 9px;background:transparent;border:1px solid var(--border);
+  color:var(--muted);border-radius:5px;font-size:11px;cursor:pointer;
+  font-family:'Cabinet Grotesk',sans-serif;transition:.12s;
+}
+.msg-act:hover{border-color:var(--border2);color:var(--dim)}
+
+/* typing */
+.typing{display:none;margin-bottom:20px}
+.typing.show{display:block;animation:fadeUp .2s ease}
+.typing-dots{
+  display:flex;gap:5px;margin-left:35px;padding:8px 0;
+}
+.td{
+  width:7px;height:7px;border-radius:50%;
+  animation:bounce 1.2s ease-in-out infinite;
+}
+.pane-a .td{background:var(--a-accent)}
+.pane-b .td{background:var(--b-accent)}
+.td:nth-child(2){animation-delay:.2s}
+.td:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.3}40%{transform:translateY(-7px);opacity:1}}
+
+/* error pill */
+.error-pill{
+  display:inline-block;
+  background:rgba(239,68,68,.1);
+  border:1px solid rgba(239,68,68,.3);
+  color:#f87171;
+  padding:8px 14px;border-radius:8px;
+  font-size:13px;margin-left:35px;
+}
+
+/* ── WELCOME ───────────────────────────────── */
+.welcome{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:40px 30px;min-height:60vh;text-align:center;
+}
+.welcome-icon{
+  width:60px;height:60px;border-radius:16px;
+  background:linear-gradient(135deg,var(--a-accent),var(--b-accent));
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;margin-bottom:18px;
+  box-shadow:0 0 30px rgba(0,212,170,.2),0 0 60px rgba(249,115,22,.1);
+  animation:float 4s ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.welcome h2{font-size:22px;font-weight:800;margin-bottom:8px;letter-spacing:-.02em}
+.welcome p{font-size:13.5px;color:var(--dim);max-width:300px;line-height:1.65;margin-bottom:28px}
+
+.starter-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:400px}
+.sc{
+  padding:12px 13px;background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;cursor:pointer;text-align:left;transition:.15s;
+}
+.sc:hover{background:var(--surface2);border-color:var(--border2);transform:translateY(-2px)}
+.sc-icon{font-size:16px;margin-bottom:5px}
+.sc-t{font-size:12px;font-weight:700;margin-bottom:2px}
+.sc-d{font-size:11px;color:var(--dim);line-height:1.4}
+
+/* ── INPUT ─────────────────────────────────── */
+#input-bar{
+  background:var(--panel);
+  border-top:1px solid var(--border);
+  padding:14px 20px 16px;
+}
+.input-wrap{max-width:900px;margin:0 auto;position:relative}
+.inp{
+  width:100%;min-height:50px;max-height:180px;
+  padding:13px 52px 13px 16px;
+  background:var(--surface);
+  border:1px solid var(--border2);
+  color:var(--text);border-radius:12px;
+  font-family:'Cabinet Grotesk',sans-serif;font-size:14px;
+  resize:none;outline:none;transition:.2s;line-height:1.5;
+}
+.inp::placeholder{color:var(--muted)}
+.inp:focus{
+  border-color:var(--a-accent);
+  box-shadow:0 0 0 3px var(--a-dim);
+  background:var(--surface2);
+}
+.send-btn{
+  position:absolute;right:9px;bottom:9px;
+  width:34px;height:34px;border-radius:9px;
+  background:linear-gradient(135deg,var(--a-accent),#00b08a);
+  border:none;color:#000;font-size:15px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:.15s;font-weight:700;
+}
+.send-btn:hover{transform:scale(1.07);box-shadow:0 0 12px var(--a-glow)}
+.send-btn:disabled{background:var(--surface);color:var(--muted);transform:none;box-shadow:none;cursor:not-allowed}
+
+.inp-foot{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-top:7px;padding:0 3px;
+}
+.inp-hint{font-size:10.5px;color:var(--muted);font-family:'Fira Code',monospace}
+.mode-pill{
+  font-size:10.5px;font-family:'Fira Code',monospace;
+  padding:2px 9px;border-radius:5px;border:1px solid;
+}
+.mode-single{color:var(--a-accent);border-color:var(--a-glow);background:var(--a-dim)}
+.mode-compare{
+  background:linear-gradient(to right,var(--a-dim),var(--b-dim));
+  border-color:var(--border2);
+  color:var(--text);
+}
+
+/* ── API KEY MODAL ─────────────────────────── */
+.overlay{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.75);backdrop-filter:blur(5px);
+  z-index:200;align-items:center;justify-content:center;
+}
+.overlay.open{display:flex}
+.modal{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:14px;padding:26px;width:420px;max-width:90vw;
+  box-shadow:0 24px 60px rgba(0,0,0,.8);
+  animation:popIn .2s ease;
+}
+.modal h2{font-size:17px;font-weight:800;margin-bottom:5px}
+.modal p{font-size:12.5px;color:var(--dim);line-height:1.6;margin-bottom:18px}
+.modal-label{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--dim);margin-bottom:6px}
+.modal-inp{
+  width:100%;padding:10px 13px;
+  background:var(--bg);border:1px solid var(--border2);
+  color:var(--text);border-radius:9px;
+  font-family:'Fira Code',monospace;font-size:12.5px;
+  outline:none;transition:.15s;margin-bottom:14px;
+}
+.modal-inp:focus{border-color:var(--a-accent);box-shadow:0 0 0 3px var(--a-dim)}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end}
+.btn-cancel{
+  padding:8px 16px;background:transparent;
+  border:1px solid var(--border2);color:var(--dim);
+  border-radius:8px;font-family:'Cabinet Grotesk',sans-serif;font-size:13px;cursor:pointer;transition:.13s;
+}
+.btn-cancel:hover{color:var(--text);border-color:var(--dim)}
+.btn-save{
+  padding:8px 16px;
+  background:linear-gradient(135deg,var(--a-accent),#00b08a);
+  border:none;color:#000;border-radius:8px;
+  font-family:'Cabinet Grotesk',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:.13s;
+}
+.btn-save:hover{opacity:.9}
+
+/* toast */
+.toast{
+  position:fixed;bottom:24px;left:50%;
+  transform:translateX(-50%) translateY(12px);
+  background:var(--surface);border:1px solid var(--border2);
+  color:var(--text);padding:9px 16px;border-radius:9px;
+  font-size:13px;opacity:0;transition:.25s;z-index:300;pointer-events:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.6);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.ok{border-color:var(--a-glow);color:var(--a-accent)}
+.toast.err{border-color:rgba(239,68,68,.4);color:var(--danger)}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ SIDEBAR ═══════════ -->
+<div id="sidebar">
+  <div class="sb-header">
+    <div class="app-title">
+      <div class="line1">Compare</div>
+      <div class="line2">LLM</div>
+      <div class="line3">// NVIDIA NIM · side-by-side</div>
+    </div>
+    <button class="new-btn" onclick="newThread()">＋ New Comparison</button>
+  </div>
+
+  <div class="sb-section-label">Sessions</div>
+  <div class="threads" id="thread-list">
+    <div class="empty-sb" id="empty-sb">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <div>No sessions yet.<br>Start a comparison!</div>
+    </div>
+  </div>
+
+  <!-- <div class="sb-profile">
+    <div class="profile-row" onclick="toggleProfile()">
+      <div class="avatar">U</div>
+      <div class="profile-info">
+        <div class="profile-name">User</div>
+        <div class="profile-sub" id="key-sub">no api key</div>
+      </div>
+      <span style="color:var(--muted);font-size:14px">⋮</span>
+    </div>
+    <div class="profile-menu" id="profile-menu">
+      <div class="pm-head">
+        <div class="pm-name">User</div>
+        <div class="pm-email">compare-llm session</div>
+      </div>
+      <div class="pm-item" onclick="openKeyModal();closeProfile()">🔑 &nbsp;API Key Settings</div>
+      <div class="pm-item" onclick="clearAll();closeProfile()">🗑️ &nbsp;Clear All Sessions</div>
+      <div class="pm-item danger" onclick="closeProfile()">✕ &nbsp;Close</div>
+    </div>
+  </div> -->
+</div>
+
+<!-- ═══════════ MAIN ═══════════ -->
+<div id="main">
+
+  <!-- CONFIG BAR -->
+  <div id="config-bar">
+    <!-- Model A -->
+    <div class="config-group">
+      <div class="config-label" style="color:var(--a-accent)">▲ Model A</div>
+      <div class="select-wrap">
+        <select class="model-select" id="model-a" onchange="renderModelBadge('a')"></select>
+        <span class="select-arrow">▼</span>
+      </div>
+      <span class="model-badge badge-a" id="badge-a">—</span>
+    </div>
+
+    <div class="toggle-compare-btn" id="toggle-btn" onclick="toggleCompare()">
+      ⊞ Enable Compare Mode
+    </div>
+
+    <!-- Model B (hidden by default) -->
+    <div class="config-group" id="model-b-group" style="display:none">
+      <div class="config-label" style="color:var(--b-accent)">▲ Model B</div>
+      <div class="select-wrap b">
+        <select class="model-select" id="model-b" onchange="renderModelBadge('b')"></select>
+        <span class="select-arrow">▼</span>
+      </div>
+      <span class="model-badge badge-b" id="badge-b">—</span>
+    </div>
+
+    <!-- Params -->
+    <div class="params-row">
+      <div class="param-group">
+        <div class="config-label">Temp</div>
+        <input class="param-input" id="temperature" type="number" min="0" max="2" step="0.05" value="0.7">
+      </div>
+      <div class="param-group">
+        <div class="config-label">Max Tokens</div>
+        <input class="param-input" id="max-tokens" type="number" min="64" max="4096" step="64" value="1024" style="width:96px">
+      </div>
+      <!-- <button class="key-btn" id="key-btn" onclick="openKeyModal()">🔑 API Key</button> -->
+    </div>
+  </div>
+
+  <!-- CHAT PANES -->
+  <div id="chat-area">
+
+    <!-- PANE A -->
+    <div class="pane pane-a" id="pane-a">
+      <div class="pane-header">
+        <span class="pane-label">Model A</span>
+        <span class="pane-model-name" id="pane-a-name">—</span>
+        <div class="pane-stats" id="pane-a-stats" style="display:none">
+          <div class="stat">⏱ <span class="stat-val" id="a-latency">—</span>ms</div>
+          <div class="stat">📝 <span class="stat-val" id="a-tokens">—</span> tok</div>
+        </div>
+      </div>
+      <div class="messages" id="msgs-a">
+        <div class="welcome" id="welcome-a">
+          <div class="welcome-icon">⚡</div>
+          <h2>Compare LLM</h2>
+          <p>Select models, enter your NVIDIA API key, then ask anything to compare outputs side-by-side.</p>
+          <div class="starter-grid">
+            <div class="sc" onclick="useStarter('Explain the difference between supervised and unsupervised learning')">
+              <div class="sc-icon">🧠</div>
+              <div class="sc-t">ML Concepts</div>
+              <div class="sc-d">Supervised vs unsupervised learning</div>
+            </div>
+            <div class="sc" onclick="useStarter('Write a Python function to find all prime numbers up to n using the Sieve of Eratosthenes')">
+              <div class="sc-icon">🐍</div>
+              <div class="sc-t">Code</div>
+              <div class="sc-d">Sieve of Eratosthenes in Python</div>
+            </div>
+            <div class="sc" onclick="useStarter('What are the pros and cons of microservices vs monolithic architecture?')">
+              <div class="sc-icon">🏗️</div>
+              <div class="sc-t">Architecture</div>
+              <div class="sc-d">Microservices vs monolith</div>
+            </div>
+            <div class="sc" onclick="useStarter('Summarise the key events of World War II in under 200 words')">
+              <div class="sc-icon">📜</div>
+              <div class="sc-t">History</div>
+              <div class="sc-d">WWII key events summary</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="typing" id="typing-a">
+        <div class="msg-head" style="margin-bottom:0">
+          <div class="msg-av ai-a">A</div>
+          <span class="msg-who">Generating…</span>
+        </div>
+        <div class="typing-dots">
+          <div class="td"></div><div class="td"></div><div class="td"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIVIDER (only in compare mode) -->
+    <div class="pane-divider" id="pane-divider" style="display:none"></div>
+
+    <!-- PANE B -->
+    <div class="pane pane-b hidden" id="pane-b">
+      <div class="pane-header">
+        <span class="pane-label">Model B</span>
+        <span class="pane-model-name" id="pane-b-name">—</span>
+        <div class="pane-stats" id="pane-b-stats" style="display:none">
+          <div class="stat">⏱ <span class="stat-val" id="b-latency">—</span>ms</div>
+          <div class="stat">📝 <span class="stat-val" id="b-tokens">—</span> tok</div>
+        </div>
+      </div>
+      <div class="messages" id="msgs-b">
+        <div class="welcome" id="welcome-b">
+          <div class="welcome-icon">🔶</div>
+          <h2>Model B</h2>
+          <p>This pane shows the response from your second selected model for the same query.</p>
+        </div>
+      </div>
+      <div class="typing" id="typing-b">
+        <div class="msg-head" style="margin-bottom:0">
+          <div class="msg-av ai-b">B</div>
+          <span class="msg-who">Generating…</span>
+        </div>
+        <div class="typing-dots">
+          <div class="td"></div><div class="td"></div><div class="td"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT -->
+  <div id="input-bar">
+    <div class="input-wrap">
+      <textarea class="inp" id="inp" rows="1"
+        placeholder="Ask both models the same question…"
+        onkeydown="handleKey(event)"
+        oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendQuery()">➤</button>
+    </div>
+    <div class="inp-foot">
+      <span class="inp-hint">Enter ↵ send · Shift+Enter newline</span>
+      <span class="mode-pill mode-single" id="mode-pill">single model</span>
+    </div>
+  </div>
+</div>
+
+<!-- API KEY MODAL -->
+<div class="overlay" id="key-modal">
+  <div class="modal">
+    <h2>🔑 NVIDIA API Key</h2>
+    <p>Your key is stored in this browser session only. Get yours at <strong>build.nvidia.com</strong>.<br>
+    You can also set it in <code style="font-family:'Fira Code',monospace;font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:4px">api/config.py</code> for persistent use.</p>
+    <div class="modal-label">NVIDIA NIM API KEY</div>
+    <input type="password" class="modal-inp" id="key-inp" placeholder="nvapi-xxxxxxxxxxxxxxxxxxxx">
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeKeyModal()">Cancel</button>
+      <button class="btn-save" onclick="saveKey()">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ────────────────────────────────────
+let models = [];
+let apiKey = '';
+let compareMode = false;
+let threads = [];
+let activeThread = null;
+let busy = false;
+
+const API = window.location.origin; // same server
+
+// ── INIT ─────────────────────────────────────
+window.onload = async () => {
+  await loadModels();
+  await loadServerConfig();
+};
+
+async function loadModels() {
+  try {
+    const r = await fetch(`${API}/api/models`);
+    models = await r.json();
+  } catch {
+    // fallback hardcoded list if server not reachable
+    models = [
+      {id:'meta/llama-3.3-70b-instruct',name:'Llama 3.3 70B',provider:'Meta',tier:'balanced'},
+      {id:'meta/llama-3.1-405b-instruct',name:'Llama 3.1 405B',provider:'Meta',tier:'powerful'},
+      {id:'meta/llama-3.1-8b-instruct',name:'Llama 3.1 8B',provider:'Meta',tier:'fast'},
+      {id:'mistralai/mixtral-8x22b-instruct-v0.1',name:'Mixtral 8×22B',provider:'Mistral AI',tier:'powerful'},
+      {id:'mistralai/mistral-large-2-instruct',name:'Mistral Large 2',provider:'Mistral AI',tier:'powerful'},
+      {id:'mistralai/mistral-7b-instruct-v0.3',name:'Mistral 7B',provider:'Mistral AI',tier:'fast'},
+      {id:'nvidia/llama-3.1-nemotron-70b-instruct',name:'Nemotron 70B',provider:'NVIDIA',tier:'balanced'},
+      {id:'nvidia/nemotron-4-340b-instruct',name:'Nemotron 340B',provider:'NVIDIA',tier:'powerful'},
+      {id:'google/gemma-2-27b-it',name:'Gemma 2 27B',provider:'Google',tier:'balanced'},
+      {id:'microsoft/phi-3-medium-128k-instruct',name:'Phi-3 Medium',provider:'Microsoft',tier:'balanced'},
+      {id:'cohere/command-r-plus',name:'Command R+',provider:'Cohere',tier:'powerful'},
+      {id:'qwen/qwen2-72b-instruct',name:'Qwen2 72B',provider:'Qwen',tier:'powerful'},
+    ];
+  }
+  populateSelects();
+  renderModelBadge('a');
+  renderModelBadge('b');
+  updatePaneNames();
+}
+
+async function loadServerConfig() {
+  try {
+    const r = await fetch(`${API}/api/config`);
+    const cfg = await r.json();
+    if (cfg.api_key_configured) {
+      apiKey = '__server__';
+      setKeyUI(true, 'server key active');
+    }
+    document.getElementById('temperature').value = cfg.default_temperature;
+    document.getElementById('max-tokens').value = cfg.default_max_tokens;
+  } catch { /* server not running — that's fine */ }
+}
+
+function populateSelects() {
+  // group by provider
+  const groups = {};
+  models.forEach(m => { (groups[m.provider] = groups[m.provider] || []).push(m); });
+
+  ['model-a','model-b'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    sel.innerHTML = '';
+    Object.entries(groups).forEach(([prov, ms]) => {
+      const og = document.createElement('optgroup');
+      og.label = prov;
+      ms.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.name;
+        og.appendChild(opt);
+      });
+      sel.appendChild(og);
+    });
+    // default model-b to second option
+    if (selId === 'model-b' && sel.options.length > 1) sel.selectedIndex = 3;
+  });
+}
+
+function renderModelBadge(ab) {
+  const selId = `model-${ab}`;
+  const badgeId = `badge-${ab}`;
+  const sel = document.getElementById(selId);
+  if (!sel) return;
+  const chosen = models.find(m => m.id === sel.value) || {};
+  const badge = document.getElementById(badgeId);
+  const labels = {fast:'⚡ fast',balanced:'⚖ balanced',powerful:'🔥 powerful'};
+  badge.textContent = labels[chosen.tier] || chosen.tier || '—';
+  updatePaneNames();
+}
+
+function updatePaneNames() {
+  const mA = models.find(m => m.id === document.getElementById('model-a').value);
+  const mB = models.find(m => m.id === document.getElementById('model-b').value);
+  document.getElementById('pane-a-name').textContent = mA ? mA.name : '—';
+  document.getElementById('pane-b-name').textContent = mB ? mB.name : '—';
+}
+
+// ── COMPARE TOGGLE ────────────────────────────
+function toggleCompare() {
+  compareMode = !compareMode;
+  const btn = document.getElementById('toggle-btn');
+  const bGroup = document.getElementById('model-b-group');
+  const paneB = document.getElementById('pane-b');
+  const divider = document.getElementById('pane-divider');
+  const pill = document.getElementById('mode-pill');
+
+  if (compareMode) {
+    btn.textContent = '✕ Single Mode';
+    btn.classList.add('active');
+    bGroup.style.display = '';
+    paneB.classList.remove('hidden');
+    divider.style.display = '';
+    pill.textContent = 'compare mode';
+    pill.className = 'mode-pill mode-compare';
+  } else {
+    btn.textContent = '⊞ Enable Compare Mode';
+    btn.classList.remove('active');
+    bGroup.style.display = 'none';
+    paneB.classList.add('hidden');
+    divider.style.display = 'none';
+    pill.textContent = 'single model';
+    pill.className = 'mode-pill mode-single';
+  }
+}
+
+// ── THREADS ───────────────────────────────────
+function newThread() {
+  const id = Date.now().toString();
+  const ma = models.find(m => m.id === document.getElementById('model-a').value);
+  const mb = compareMode ? models.find(m => m.id === document.getElementById('model-b').value) : null;
+  const t = {
+    id, title:'New session',
+    modelA: document.getElementById('model-a').value,
+    modelB: compareMode ? document.getElementById('model-b').value : null,
+    nameA: ma?.name || '—', nameB: mb?.name || null,
+    messagesA:[], messagesB:[], history:[],
+    createdAt: Date.now()
+  };
+  threads.unshift(t);
+  activeThread = id;
+  clearPanes();
+  renderThreadList();
+}
+
+function switchThread(id) {
+  activeThread = id;
+  const t = threads.find(t => t.id === id);
+  if (!t) return;
+  // restore model selects & compare mode
+  document.getElementById('model-a').value = t.modelA;
+  if (t.modelB) {
+    document.getElementById('model-b').value = t.modelB;
+    if (!compareMode) toggleCompare();
+  }
+  renderModelBadge('a'); renderModelBadge('b');
+  clearPanes(false);
+  // replay messages
+  t.messagesA.forEach(m => appendMsg('a', m.role, m.content));
+  if (t.modelB) t.messagesB.forEach(m => appendMsg('b', m.role, m.content));
+  renderThreadList();
+}
+
+function deleteThread(id, e) {
+  e.stopPropagation();
+  threads = threads.filter(t => t.id !== id);
+  if (activeThread === id) { activeThread = null; clearPanes(); }
+  renderThreadList();
+}
+
+function clearPanes(showWelcome = true) {
+  document.getElementById('msgs-a').innerHTML = showWelcome
+    ? document.getElementById('welcome-a').outerHTML : '';
+  document.getElementById('msgs-b').innerHTML = showWelcome
+    ? document.getElementById('welcome-b').outerHTML : '';
+  setStats('a', null); setStats('b', null);
+}
+
+function renderThreadList() {
+  const list = document.getElementById('thread-list');
+  const empty = document.getElementById('empty-sb');
+  list.querySelectorAll('.thread-item').forEach(e => e.remove());
+  empty.style.display = threads.length ? 'none' : 'block';
+
+  threads.forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'thread-item' + (t.id === activeThread ? ' active' : '');
+    div.onclick = () => switchThread(t.id);
+    const models = t.nameB ? `${t.nameA} vs ${t.nameB}` : t.nameA;
+    div.innerHTML = `
+      <div class="thread-title">${esc(t.title)}</div>
+      <div class="thread-models">${esc(models)}</div>
+      <div class="thread-time">${ago(t.createdAt)}</div>
+      <button class="thread-del" onclick="deleteThread('${t.id}',event)">✕</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function ago(ts) {
+  const d = Date.now() - ts, m = Math.floor(d/60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  return Math.floor(m/60) + 'h ago';
+}
+
+// ── SEND ─────────────────────────────────────
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendQuery(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+}
+
+function useStarter(txt) {
+  document.getElementById('inp').value = txt;
+  autoResize(document.getElementById('inp'));
+  sendQuery();
+}
+
+async function sendQuery() {
+  if (busy) return;
+  const inp = document.getElementById('inp');
+  const query = inp.value.trim();
+  if (!query) return;
+
+  const key = apiKey === '__server__' ? null : apiKey;
+  if (!key && apiKey !== '__server__') {
+    toast('Set your NVIDIA API key first', 'err');
+    openKeyModal(); return;
+  }
+
+  // ensure thread exists
+  if (!activeThread) newThread();
+  const t = threads.find(t => t.id === activeThread);
+
+  const modelA = document.getElementById('model-a').value;
+  const modelB = compareMode ? document.getElementById('model-b').value : null;
+  const temp = parseFloat(document.getElementById('temperature').value);
+  const maxTok = parseInt(document.getElementById('max-tokens').value);
+
+  // update thread title on first message
+  if (!t.messagesA.length) {
+    t.title = query.slice(0, 42) + (query.length > 42 ? '…' : '');
+    renderThreadList();
+  }
+
+  // hide welcome, show user msg
+  ['a','b'].forEach(p => { const w = document.getElementById(`welcome-${p}`); if(w) w.remove(); });
+  appendMsg('a', 'user', query);
+  if (compareMode) appendMsg('b', 'user', query);
+
+  t.history.push({ role:'user', content: query });
+  t.messagesA.push({ role:'user', content: query });
+  if (compareMode) t.messagesB.push({ role:'user', content: query });
+
+  inp.value = ''; inp.style.height = 'auto';
+
+  busy = true;
+  document.getElementById('send-btn').disabled = true;
+  showTyping('a', true);
+  if (compareMode) showTyping('b', true);
+  setStats('a', null); setStats('b', null);
+
+  try {
+    const body = {
+      model_a: modelA,
+      model_b: modelB,
+      messages: t.history.map(m => ({ role: m.role, content: m.content })),
+      temperature: temp,
+      max_tokens: maxTok,
+    };
+    if (key) body.api_key = key;
+
+    const r = await fetch(`${API}/api/chat/compare`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}));
+      throw new Error(e.detail || `HTTP ${r.status}`);
+    }
+
+    const data = await r.json();
+
+    // Pane A
+    showTyping('a', false);
+    const rA = data.result_a;
+    if (rA.error) {
+      appendError('a', rA.error);
+    } else {
+      appendMsg('a', 'assistant', rA.text);
+      t.messagesA.push({ role:'assistant', content: rA.text });
+      setStats('a', rA);
+    }
+
+    // Pane B
+    if (compareMode && data.result_b) {
+      showTyping('b', false);
+      const rB = data.result_b;
+      if (rB.error) {
+        appendError('b', rB.error);
+      } else {
+        appendMsg('b', 'assistant', rB.text);
+        t.messagesB.push({ role:'assistant', content: rB.text });
+        setStats('b', rB);
+      }
+    }
+
+    // push assistant to shared history (model A as canonical)
+    if (!rA.error) t.history.push({ role:'assistant', content: rA.text });
+
+  } catch (err) {
+    showTyping('a', false);
+    if (compareMode) showTyping('b', false);
+    appendError('a', err.message);
+    toast(err.message, 'err');
+  }
+
+  busy = false;
+  document.getElementById('send-btn').disabled = false;
+  renderThreadList();
+}
+
+function appendMsg(ab, role, content) {
+  const container = document.getElementById(`msgs-${ab}`);
+  const isUser = role === 'user';
+  const div = document.createElement('div');
+  div.className = 'msg';
+  const ts = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  div.innerHTML = `
+    <div class="msg-head">
+      <div class="msg-av ${isUser ? 'user' : `ai-${ab}`}">${isUser ? 'U' : ab.toUpperCase()}</div>
+      <span class="msg-who">${isUser ? 'You' : 'Assistant'}</span>
+      <span class="msg-ts">${ts}</span>
+    </div>
+    <div class="msg-body ${isUser ? 'user-bubble' : ''}">${isUser ? esc(content) : md(content)}</div>
+    ${!isUser ? `<div class="msg-actions"><button class="msg-act" onclick="copyText(this,${JSON.stringify(content)})">Copy</button></div>` : ''}
+  `;
+  container.appendChild(div);
+  scroll(ab);
+}
+
+function appendError(ab, msg) {
+  const c = document.getElementById(`msgs-${ab}`);
+  const d = document.createElement('div');
+  d.innerHTML = `<div class="error-pill">⚠ ${esc(msg)}</div>`;
+  c.appendChild(d);
+  scroll(ab);
+}
+
+function showTyping(ab, show) {
+  const t = document.getElementById(`typing-${ab}`);
+  t.classList.toggle('show', show);
+  if (show) scroll(ab);
+}
+
+function setStats(ab, result) {
+  const block = document.getElementById(`pane-${ab}-stats`);
+  if (!result) { block.style.display = 'none'; return; }
+  block.style.display = 'flex';
+  document.getElementById(`${ab}-latency`).textContent = result.latency_ms;
+  document.getElementById(`${ab}-tokens`).textContent = result.completion_tokens || '—';
+}
+
+function scroll(ab) {
+  const c = document.getElementById(`msgs-${ab}`);
+  setTimeout(() => c.scrollTop = c.scrollHeight, 40);
+}
+
+// ── API KEY ───────────────────────────────────
+function openKeyModal() {
+  document.getElementById('key-modal').classList.add('open');
+  document.getElementById('key-inp').value = apiKey !== '__server__' ? apiKey : '';
+  document.getElementById('key-inp').focus();
+}
+function closeKeyModal() { document.getElementById('key-modal').classList.remove('open'); }
+function saveKey() {
+  const v = document.getElementById('key-inp').value.trim();
+  if (!v) { toast('Enter a valid key', 'err'); return; }
+  apiKey = v;
+  setKeyUI(true, 'key active');
+  closeKeyModal();
+  toast('API key saved', 'ok');
+}
+function setKeyUI(ok, label) {
+  const btn = document.getElementById('key-btn');
+  btn.classList.toggle('set', ok);
+  document.getElementById('key-sub').textContent = label;
+}
+
+// ── PROFILE ───────────────────────────────────
+function toggleProfile() { document.getElementById('profile-menu').classList.toggle('open'); }
+function closeProfile() { document.getElementById('profile-menu').classList.remove('open'); }
+function clearAll() {
+  threads = []; activeThread = null;
+  clearPanes(); renderThreadList();
+  toast('All sessions cleared', 'ok');
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('profile-menu');
+  const r = document.querySelector('.profile-row');
+  if (m.classList.contains('open') && !m.contains(e.target) && !r.contains(e.target)) closeProfile();
+});
+document.getElementById('key-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('key-modal')) closeKeyModal();
+});
+
+// ── UTILS ─────────────────────────────────────
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function md(t) {
+  return esc(t)
+    .replace(/```(\w+)?\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/^### (.+)$/gm,'<h3 style="margin:12px 0 5px;font-size:14.5px">$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2 style="margin:14px 0 6px;font-size:16px">$1</h2>')
+    .replace(/^# (.+)$/gm,'<h1 style="margin:16px 0 8px;font-size:18px">$1</h1>')
+    .replace(/^[-*] (.+)$/gm,'• $1')
+    .replace(/\n/g,'<br>');
+}
+async function copyText(btn, text) {
+  try { await navigator.clipboard.writeText(text); btn.textContent='Copied!'; setTimeout(()=>btn.textContent='Copy',1500); } catch {}
+}
+function toast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  setTimeout(()=>t.className='toast',3000);
+}
+</script>
+</body>
+</html>
